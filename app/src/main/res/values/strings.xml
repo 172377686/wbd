@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">微博原图批量下载</string>
+    <string name="menu_changelog">更新说明</string>
+    <string name="menu_history">历史记录</string>
+    <string name="changelog_title">更新说明</string>
+    <string name="changelog_close">关闭</string>
+    <string name="jump_title">跳转微博</string>
+    <string name="jump_message">是否跳转微博 App 查看这条微博？</string>
+    <string name="jump_positive">跳转</string>
+    <string name="jump_negative">取消</string>
+
+    <string name="changelog_v2_12">v2.12 · 图标改为安卓默认机器人\n· 应用图标改为 Android 系统默认图标：绿色机器人头像（无自定义图标）\n· 直接引用 framework 的 @android:mipmap/sym_def_app_icon，不再打包自己的图标文件\n· 删除原有红色图片下载图标资源，APK 内不再含任何自定义 ic_launcher\n· 系统默认图标是公开的 framework 资源，兼容 minSdk 21 起的各版本\n· 其余功能、配色、目录与签名密钥不变</string>
+
+    <string name="changelog_v2_11">v2.11 · 抽屉位置与右滑呼出\n· 抽屉菜单整体下移，顶部留白由 12dp 增到 96dp\n· 「更新说明」与「历史记录」之间增加 16dp 间距，不再紧挨\n· 主界面左侧 72dp 内向右滑即可呼出抽屉（原为 24dp 窄边缘）\n· 降低边缘起拖阈值，并支持快速右滑轻拂直接打开\n· Android 10+ 声明左边缘中段系统手势排除区，避免被「左滑返回」抢走\n· 抽屉打开后自动恢复系统返回手势；左滑 / 点遮罩 / 返回键关闭不变\n· 菜单仍保持 M3 56dp 全圆角选中指示，仅调整位置与间距</string>
+
+    <string name="changelog_v2_10">v2.10 · 清空地址恢复默认\n· 清空地址栏后，预览网格恢复默认（清空缩略图与解析结果）\n· 图片 / 动态视频 / 原始视频 三个按钮同时取消对勾，回到未选中弱态\n· 点 × 与手动删空地址行为一致；仅在「有内容 → 空」时触发，初始空状态不误触发\n· 总进度条归零、进度文字回到「待命」；在途缩略图任务一并取消\n· 解析途中清空地址会丢弃在途结果，不会回填到已清空的预览\n· 下载途中清空地址不影响下载，完成后进度随预览一起回到默认\n· 重新解析新微博时，预览与按钮状态自动重新同步</string>
+
+    <string name="changelog_v29">v2.9 · 历史记录增强\n· 解析日期拆成「首次解析」与「最后解析」，同 ID 更新时保留首次、刷新最后\n· 最后解析日期用系统动态强调色加粗高亮显示\n· 长按历史记录自动复制微博地址到剪贴板\n· 单击历史记录先弹二次确认，确认后才跳转微博 App 查看\n· 跳转优先微博详情页 scheme，未安装微博时回退系统默认应用\n· 单击延迟判定、双击重新解析、长按复制三者互不误触发\n· 兼容 v2.8 旧历史数据，旧记录自动补出首次/最后日期</string>
+
+    <string name="changelog_v28">v2.8 · 清空按钮与历史记录\n· 地址框末尾新增清空按钮，有内容时才显示，一键清空地址\n· 抽屉新增「历史记录」，图标为 Font Awesome「history」同款\n· 历史记录展示博主名字、微博地址、微博发布日期、解析日期\n· 同色标识同一博主的记录，颜色由系统当前色调派生，方便按颜色区分\n· 双击某条记录即回到主页、回填地址并重新解析该微博\n· 历史记录只存本机解析元信息，同 ID 更新不重复，不存 Cookie 与媒体文件</string>
+
+    <string name="changelog_v27">v2.7 · 进度文字提示\n· 总进度条上方新增文字提示，下载时显示「第1/6张」这类当前序号 / 总数\n· 选中项全是图片时用「张」，含动态视频或原始视频时用「项」\n· 解析阶段显示「解析中…」，空闲显示「待命」，完成收尾到最后一项\n· 文字颜色跟随系统动态强调色，与进度条指示段同色\n· 文字与进度条同一次刷新，不新增装饰元素</string>
+
+    <string name="changelog_v26">v2.6 · 预览与进度微调\n· 放大预览框架高度，压缩运行日志框架，把屏幕空间让给缩略图\n· 总进度条移到预览框架上方常驻，按「完成项 / 总项」实时推进\n· 进度条改为 M3 Expressive 粗圆角样式：tonal 轨道、系统强调色指示段、末端 stop 圆点\n· 进度条颜色全部动态取自系统当前色调\n· 抽屉「更新说明」图标改用 Font Awesome「file-lines」同款矢量图形\n· 图片 / 动态视频 / 原始视频 chip 选中时用系统强调色实心高亮并带勾选，未选中弱化为描边次级态</string>
+
+    <string name="changelog_v25" formatted="false">v2.5 · Android 17 风格布局\n· 按 Material 3 Expressive 重排：大圆角卡片分区、全圆角 pill 按钮与筛选 chip、tonal 分层表面\n· 全屏 edge-to-edge 绘制，内容自动避开状态栏与手势导航栏\n· 顶栏改为 M3 圆形 icon button，输入框改为填充式大圆角文本框\n· 抽屉改为 M3 模态抽屉：仅结束边 28dp 圆角、56dp 全圆角选中指示、32%/60% scrim\n· 抽屉动效改用 emphasized decelerate / accelerate 曲线\n· 颜色仍全部取自系统当前主题与动态取色，文字仍只保留使用指引与运行日志说明</string>
+
+    <string name="changelog_v24">v2.4 · 跟随系统色调与界面精简\n· 去掉自定义红 / 紫 / 青等色块，界面统一使用系统当前色调\n· 强调色取 Android 12+ 动态取色（跟随壁纸/系统），低版本取系统 colorAccent\n· 背景、文字、控件色全部解析自系统主题属性，深浅色与厂商主题一并跟随\n· 去掉标题、副标题、状态文字、预览计数、彩色角标与抽屉装饰\n· 界面只保留使用指引与运行日志说明，其余装饰元素移除</string>
+
+    <string name="changelog_v23">v2.3 · 抽屉菜单与深色模式\n· 新增左侧抽屉菜单，点「更新说明」查看全部版本变更\n· 界面改为跟随系统深色 / 浅色模式，切换时无需重启、下载不中断\n· 配色改用系统主题属性与夜间资源，遵循 Android Material 规范\n· 顶部改用标准 Toolbar 导航按钮，状态栏与导航栏一并跟随系统</string>
+
+    <string name="changelog_v22">v2.2 · 按博主名整理目录\n· 保存目录改为 DCIM/WeiboOrig/博主名/图片 与 .../视频\n· 同一博主的多条微博归入同一文件夹，不再按微博 ID 分散\n· 博主昵称自动清洗非法字符，取不到时归入「未知博主」\n· 旧版 Pictures/WeiboOrig 与 Movies/WeiboOrig 里的文件原样保留，不改动、不删除\n· 同名覆盖增加精确路径匹配，避免误覆盖旧文件</string>
+
+    <string name="changelog_v21">v2.1 · 修复图片偶尔重复\n· 同一张图在不同接口里 pid 写法不一致，会被算成两项；现统一按图片 URL 文件名归一身份\n· 解析结果返回前再兜底合并一次，视频按 object_id 归一\n· 文件名带身份哈希，保存前按文件名加路径精确查重，重复下载只覆盖、不新增副本\n· 覆盖时若本次下载失败，不会删掉上次成功的文件</string>
+
+    <string name="changelog_v20">v2.0 · 预览与视频\n· 新增缩略图预览网格，支持按类型或单格勾选后再下载\n· 新增 Live Photo 动态视频（.mov）与博文原始视频下载\n· PC 与 H5 双接口合并解析，兼容转发微博与根节点实况列表\n· 视频按清晰度排序取最高画质，仅有 HLS 时合并分片为 .ts\n· 图片与视频分别写入系统相册与影片目录</string>
+
+    <string name="changelog_v10">v1.0 · 首版\n· 粘贴一条微博链接或 ID，自动解析并批量下载这条微博的全部原图\n· 双接口回退，原图规格逐级尝试并用图片魔数校验\n· 图片存入系统相册，可选填 Cookie 访问需要登录的微博\n· 纯原生实现，无第三方库、无后台服务、无数据上传</string>
+</resources>

@@ -1,12 +1,14 @@
-# 微博原图 · 批量下载器 v2.12（Android）
+# 微博原图 · 批量下载器 v3.0（Android）
 
-输入**一条微博**，先出**缩略图预览网格**，按「图片 / 动态视频 / 原始视频」勾选后批量下载。纯原生 Java，无第三方库、无后台服务、无数据上传。
+输入**一条微博**，先出**缩略图预览网格**，按「图片 / 动态视频 / 原始视频」勾选后批量下载。纯原生 Java，无第三方库、无后台服务、无数据上传。**仅适配 Android 9–16（API 28–36）**，视觉语言按 Android 17 / M3 Expressive。
 
 > v2 新增：Live Photo 动态视频（.mov）、博文原始视频、缩略图预览、按类型/单项勾选。
 >
 > v2.1 修复「图片偶尔重复」；v2.2 改为按博主名建目录；v2.3 抽屉菜单「更新说明」+ 深色模式；v2.4 颜色跟随系统当前色调、精简文字；v2.5 Android 17 / M3 Expressive 布局；v2.6 放大预览、美化进度条；v2.7 进度文字提示。
 >
-> **v2.12 应用图标改为安卓默认绿色机器人头像**：见下方「应用图标」。
+> **v3.0 UI 全量推倒重做 + 顺序守卫**：见下方「UI 重做与顺序守卫」。
+>
+> v2.12 应用图标改为安卓默认绿色机器人头像：见下方「应用图标」。
 >
 > v2.11 抽屉菜单下移、菜单间距加大、主界面左侧右滑呼出抽屉：见下方「抽屉位置与右滑呼出」。
 >
@@ -18,20 +20,20 @@
 
 ## 直接安装
 
-`WeiboImageDownloader.apk` 已用调试密钥签名，Android 5.0（API 21）及以上可安装；系统提示「未知来源应用」时允许即可。
+`WeiboImageDownloader.apk` 已用调试密钥签名，**Android 9–16（API 28–36）** 可安装；系统提示「未知来源应用」时允许即可。低于 Android 9 或高于 16 的系统不在适配范围。
 
-使用顺序：
+使用顺序（与界面三步指示条一致，按钮按阶段自动置灰）：
 
 1. 粘贴微博链接或 ID，点 **① 解析预览**。
-2. 预览卡片里出现该微博的全部媒体，右上角复选框可单独勾选；上方三个 **chip** 按类型批量开关。
+2. 预览卡片里出现该微博的全部媒体，右上角复选框可单独勾选；卡片顶部三个 **chip** 按类型批量开关。
    - **图片**：静态原图（含 GIF）
    - **动态视频**：Live Photo 的实况 .mov
    - **原始视频**：视频博文的视频文件
-3. 点 **② 下载选中项**，日志显示每项实际规格、大小与保存位置。
+3. 点 **③ 下载选中项**，日志显示每项实际规格、大小与保存位置。
 
-地址框右侧的 **×** 按钮可一键清空地址（输入框为空时自动隐藏）；清空后**预览恢复默认、三个 chip 取消对勾**（手动把地址删空效果相同）。顶部左侧的**圆形菜单按钮**、或**在主界面左侧向右滑**都能拉开 M3 模态抽屉，里面有两项：「**更新说明**」（v1.0 → v2.12 全部版本变更）与「**历史记录**」；点遮罩、按返回键或向左滑都能收起抽屉。历史记录里**单击**二次确认后跳转微博 App、**双击**重新解析、**长按**复制地址。
+地址框右侧的 **×** 按钮可一键清空地址（输入框为空时自动隐藏）；清空后**预览恢复默认、三个 chip 取消对勾**（手动把地址删空效果相同）。顶部左侧的**圆形菜单按钮**、或**在主界面左侧向右滑**都能拉开 M3 模态抽屉，里面有两项：「**更新说明**」（v1.0 → v3.0 全部版本变更）与「**历史记录**」；点遮罩、按返回键或向左滑都能收起抽屉。历史记录里**单击**二次确认后跳转微博 App、**双击**重新解析、**长按**复制地址。
 
-界面由四张**大圆角卡片**组成（使用指引 / 输入与操作 / 预览 / 运行日志），整体可上下滚动；**总进度条与其上方的「第1/6张」文字提示常驻在预览卡片上方**。说明文字仍以使用指引和运行日志为主，另外只多了这一条功能性的进度提示；标题、副标题、状态文字、预览计数、抽屉装饰文字、彩色角标等均未加回。
+界面自上而下按操作顺序分成四张**大圆角卡片**：三步指引条 / 地址与两个主按钮 / 筛选 chip 与预览 / 运行日志，整体可上下滚动；**总进度条与其上方的「第1/6张」文字提示常驻在预览卡片上方**。说明文字仍以使用指引和运行日志为主，另外只多了功能性的进度提示与阶段提示；标题、副标题、状态栏文字、预览计数、抽屉装饰文字、彩色角标等均未加回。
 
 保存位置（**按博主聚合，目录内再分图片/视频**）：
 
@@ -67,9 +69,43 @@ DCIM/WeiboOrig/<博主名>/
 
 **缩略图**。`pic_infos[].thumbnail.url`（wap180）或把封面/大图规格换成 `wap180`，异步加载 + `LruCache`，GridView 复用时用 URL tag 防错位，失败自动去掉 Referer 重试。
 
-**存储**。`fetchMedia` 同时返回博主昵称（`user.screen_name` / `name`，转发时回退原博主），清洗后作为目录名。Android 10+ 用 `MediaStore` + `RELATIVE_PATH`，无需存储权限，`IS_PENDING` 保证写完才可见；Android 9 及以下申请 `WRITE_EXTERNAL_STORAGE` 写 DCIM 公共目录并触发媒体扫描。下载失败会删掉占位行，不留空文件。
+**存储**。`fetchMedia` 同时返回博主昵称（`user.screen_name` / `name`，转发时回退原博主），清洗后作为目录名。Android 10+ 用 `MediaStore` + `RELATIVE_PATH`，无需存储权限，`IS_PENDING` 保证写完才可见；Android 9（适配范围内唯一需要权限的版本）申请 `WRITE_EXTERNAL_STORAGE` 写 DCIM 公共目录并触发媒体扫描。下载失败会删掉占位行，不留空文件。
 
 并发 3 线程，带进度、成功/失败统计与逐项日志；主线程不碰网络。
+
+## UI 重做与顺序守卫（v3.0）
+
+**适配范围**。`minSdk 28`（Android 9）～ `targetSdk 36`（Android 16）；视觉语言仍按 Android 17 / M3 Expressive，但不再为 API 21–27 保留兼容分支。`WRITE_EXTERNAL_STORAGE` 只剩 `maxSdkVersion=28`，`ensureStoragePermission()` 只在 Android 9 申请；系统栏图标明暗、缩略图 outline 裁剪等也去掉了低版本判断。Android 16 强制 edge-to-edge 与主动实现的透明系统栏/insets 处理正好一致。`apksigner` 以 `--min-sdk-version 28` 签名，只产出 **v3 签名**（v3 从 API 28 起即可用，完整覆盖适配范围，无需再叠 v1/v2）。
+
+**布局按操作顺序重排**。整个内容区自上而下就是一条操作流水线：
+
+| 顺序 | 区域 | 内容 |
+| --- | --- | --- |
+| 0 | 三步指引条 | ① 解析预览 / ② 勾选媒体 / ③ 下载选中项，当前步用系统强调容器高亮 |
+| 1 | 地址卡片 | 地址框 + 清空 ×、Cookie 框、**① 解析预览**（tonal）与 **③ 下载选中项**（filled）左右并排 |
+| 2 | 进度区 | 「第1/6张」文字 + M3 Expressive 美化进度条，常驻预览上方 |
+| 3 | 预览卡片 | 三个筛选 chip 移入卡片顶部（与作用对象同卡）+ 336dp 缩略图网格 |
+| 4 | 日志卡片 | 「运行日志」标题 + 60dp 滚动区 |
+
+两个主按钮按 ① → ③ 左右横排、56dp 全圆角 pill；筛选 chip 从原来的输入卡片挪到预览卡片顶部，chip 与它作用的网格不再分家。指引条下方一行小字是**阶段提示**（`UiState.phaseHint`），属于使用指引的一部分。
+
+**顺序守卫**。新增 `UiState.java`（纯 Java，不依赖 Android，可单测），把流程固化为状态机：
+
+```
+IDLE ──①解析──> PARSING ──有结果──> READY ──③下载──> DOWNLOADING
+ ↑                  │                 │  ↑                 │
+ └──── 清空/失败 ───┴─────────────────┘  └── 完成/重新解析 ──┘
+```
+
+- `canTransition(from, to)` 拒绝非法跳跃（如 IDLE 直接 DOWNLOADING、PARSING 直接下载），同阶段幂等，任意阶段可回 IDLE；
+- `guard(phase, action, hasInput, hasChecked)` 返回 `null` 放行、否则返回**具体原因**：「请先点 ① 解析预览」「还没有勾选任何媒体」「解析进行中，请稍候」等；拒绝时同时给 toast 与运行日志，不再「点了没反应」；
+- `applyState()` 是**唯一**刷新入口：按钮启用态与 M3 disabled 样式（淡容器 + 次级文字 + 降透明度）、输入框忙碌禁用、chip / 网格在 ② 之前不可操作、步骤条高亮与阶段提示，全部由 `phase` 推导；
+- 地址有无、勾选变化实时回调 `applyState()`，所以 ① 按钮随地址出现而亮、③ 按钮随勾选变化而亮；
+- 解析成功有结果进 READY、零结果或异常退回 IDLE；下载完成回到 READY（可再勾选重下），地址被清空则回 IDLE；READY 允许重新解析。
+
+**清空是合法中断动作**（`CLEAR` 与 `MENU` 守卫恒放行）：解析中清空靠 `parseGeneration` 丢弃在途结果；下载中清空**保持 DOWNLOADING 阶段**（防止并发起新任务），下载用已勾选列表副本继续跑完，完成后再回 IDLE。
+
+**不变**：历史记录三种手势、抽屉位置与 72dp 右滑、系统动态色调、安卓默认机器人图标、博主名目录结构、调试签名密钥、旧文件不迁移不删除。
 
 ## 抽屉菜单与深色模式（v2.3）
 
@@ -79,6 +115,7 @@ DCIM/WeiboOrig/<博主名>/
 
 | 版本 | 主要变化 |
 | --- | --- |
+| v3.0 | UI 推倒重做；仅适配 Android 9–16；三步顺序守卫状态机；按钮按阶段启用/置灰 |
 | v2.12 | 应用图标改为 Android 系统默认绿色机器人；不再打包自定义 ic_launcher |
 | v2.11 | 抽屉菜单下移（顶部留白 12→96dp）、菜单间距 16dp；主界面左侧 72dp 内右滑呼出抽屉 |
 | v2.10 | 清空地址后预览恢复默认、三个 chip 取消对勾、进度归零；处理在途解析/下载 |
@@ -121,7 +158,7 @@ DCIM/WeiboOrig/<博主名>/
 - 去掉输入框上方的两个标签，靠 hint 承担指引；输入框沿用系统 EditText 样式，不再铺自定义底色；
 - 保留的控件一律只用系统色，界面上只剩一种强调色。
 
-「更新说明」对话框同步补上 v2.4 及之后条目，v1.0 → v2.12 的完整历史都在里面。
+「更新说明」对话框同步补上 v2.4 及之后条目，v1.0 → v3.0 的完整历史都在里面。
 
 ## Android 17 风格布局（v2.5）
 
@@ -319,15 +356,16 @@ DCIM/WeiboOrig/<博主名>/视频/
 bash build_apk.sh
 ```
 
-需要 `java`(JRE 11+)、`curl`、`unzip`、`python3`、`keytool`；脚本自动从公开镜像拉 build-tools、android.jar 与编译器，产出根目录 `WeiboImageDownloader.apk`。已有 SDK 时可 `TOOLS=/path/to/android-sdk bash build_apk.sh`。v2.3 起脚本**先链接资源生成 `R.java`，再连同业务源码一起编译**（颜色、字符串、主题都走资源），因此无 IDE 也能正确产出带夜间资源的 APK。
+需要 `java`(JRE 11+)、`curl`、`unzip`、`python3`、`keytool`；脚本自动从公开镜像拉 build-tools、android.jar 与编译器，产出根目录 `WeiboImageDownloader.apk`。已有 SDK 时可 `TOOLS=/path/to/android-sdk bash build_apk.sh`。脚本**先链接资源生成 `R.java`，再连同业务源码一起编译**，无 IDE 也能正确产出带夜间资源的 APK。v3.0 起 `aapt2 link` 用 `--min-sdk-version 28 --target-sdk-version 36`，`apksigner` 用 `--min-sdk-version 28`（只产出覆盖 API 28+ 的 v3 签名）；Gradle 方式需要本机装 SDK 36。
 
-本地单测位于 `tests/`：H5 Live Photo / PC pic_infos.video / playback_list 选档 / 双接口去重 / HLS 分片 / ID 提取，外加 v2.1 的**同图多形态归一、不同图不误并、跨接口视频去重、root live 合并**，v2.2 的**博主名提取与转发兜底、目录名清洗、图片/视频同属一个博主目录且不落到旧版 Pictures/Movies 路径**，v2.3 的**昼夜判定、抽屉宽度上限与 56dp 留边、位移钳制、scrim 比例、开合手势判定**，v2.4 的**强调色对比文字、系统色派生占位**，v2.5 的**M3 尺寸常量、抽屉结束边圆角、360dp 上限与 56dp 留边、emphasized 动效时长**，v2.6 的**总进度比例与零项/越界钳制**，v2.7 的**「第1/6张」文字、量词切换、零项/越界/空量词**，v2.8 的**created_at 多格式归一、绝对日期优先、转发日期兜底、地址规范化、解析日期格式、颜色档位稳定性、历史 upsert 去重/置顶/上限**，v2.9 的**首次/最后日期保留与刷新、旧数据补日期、不同 ID 互不影响、点击窗口常量**，v2.10 的**清空触发判定（初始空/重复空/输入/删空、连续两次清空）**，以及 v2.11 的**抽屉留白/间距常量、边缘命中区、水平滑动判定、系统手势排除区裁剪**，共 24 组。构建后可用 ECJ 编译运行：`java -jar ecj.jar -classpath "build/classes:json.jar:android.jar" -d out tests/com/yuanbao/weiboimg/TestMain.java`。图标可用 `aapt2 dump xmltree --file AndroidManifest.xml WeiboImageDownloader.apk` 核对 `android:icon=@0x010d0000`。
+本地单测位于 `tests/`：H5 Live Photo / PC pic_infos.video / playback_list 选档 / 双接口去重 / HLS 分片 / ID 提取，外加 v2.1 的**同图多形态归一、不同图不误并、跨接口视频去重、root live 合并**，v2.2 的**博主名提取与转发兜底、目录名清洗、图片/视频同属一个博主目录且不落到旧版 Pictures/Movies 路径**，v2.3 的**昼夜判定、抽屉宽度上限与 56dp 留边、位移钳制、scrim 比例、开合手势判定**，v2.4 的**强调色对比文字、系统色派生占位**，v2.5 的**M3 尺寸常量、抽屉结束边圆角、360dp 上限与 56dp 留边、emphasized 动效时长**，v2.6 的**总进度比例与零项/越界钳制**，v2.7 的**「第1/6张」文字、量词切换、零项/越界/空量词**，v2.8 的**created_at 多格式归一、绝对日期优先、转发日期兜底、地址规范化、解析日期格式、颜色档位稳定性、历史 upsert 去重/置顶/上限**，v2.9 的**首次/最后日期保留与刷新、旧数据补日期、不同 ID 互不影响、点击窗口常量**，v2.10 的**清空触发判定（初始空/重复空/输入/删空、连续两次清空）**，v2.11 的**抽屉留白/间距常量、边缘命中区、水平滑动判定、系统手势排除区裁剪**，以及 v3.0 的**状态转换合法性/非法跳跃、进行态判定、步骤条索引、阶段提示、①/②/③ 各动作守卫、清空与菜单恒放行**，共 25 组。构建后可用 ECJ 编译运行：`java -jar ecj.jar -classpath "build/classes:json.jar:android.jar" -d out tests/com/yuanbao/weiboimg/TestMain.java`。图标可用 `aapt2 dump xmltree --file AndroidManifest.xml WeiboImageDownloader.apk` 核对 `android:icon=@0x010d0000`。
 
 ## 目录
 
 ```
 app/src/main/java/com/yuanbao/weiboimg/
-  MainActivity.java       M3 卡片布局、edge-to-edge、缩略图网格、并发调度、主题刷新
+  MainActivity.java       v3.0 顺序布局、状态守卫、edge-to-edge、缩略图网格、并发调度
+  UiState.java            UI 顺序状态机：阶段转换、动作守卫、步骤条/阶段提示（可单测）
   SlideDrawerLayout.java  M3 模态抽屉（72dp 右滑呼出、系统手势排除区、scrim、动效）
   Shapes.java             大圆角卡片 / pill / chip / 结束边圆角 / state layer
   ExpressiveProgress.java M3 Expressive 总进度条（tonal 轨道 + stop 圆点）
@@ -348,7 +386,7 @@ app/src/main/java/com/yuanbao/weiboimg/
 app/src/main/res/
   values/styles.xml                         系统 Material 浅色主题（不覆盖任何颜色）
   values-night/styles.xml                   同名 AppTheme 深色覆盖（不覆盖任何颜色）
-  values/strings.xml                       应用名、菜单文案、v1.0–v2.12 完整更新说明
+  values/strings.xml                       应用名、菜单文案、v1.0–v3.0 完整更新说明
 
 （v2.4 起已删除 colors.xml、values-night/colors.xml 与全部自定义 drawable，
  颜色一律运行时取自系统主题；v2.12 起删除 ic_launcher.png，图标取系统默认机器人）
@@ -357,6 +395,7 @@ app/src/main/res/
 ## 注意与限制
 
 - 仅下载**自己发布或已获授权、且平台允许保存**的内容，遵守微博服务条款与著作权；不要高频抓取、不要批量采集他人内容。
+- v3.0 起只适配 **Android 9–16（API 28–36）**，Android 8.1 及以下不再支持；Android 16 的强制 edge-to-edge 已按新规范实现。
 - Live Photo 单独拆成「静态图 + 动态视频」两项，可分别勾选；动态视频是 `.mov`，部分系统相册不会直接预览，用文件管理器或支持 Live 的相册查看。
 - 部分图片上传时未保留 `original` 规格，自动回退 `large`，这是服务端能提供的最高质量。
 - 视频清晰度取决于接口返回的 `playback_list`；若只有 HLS 流，会合并成 `.ts`（不是 `.mp4`）。

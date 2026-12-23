@@ -29,6 +29,7 @@ public class TestMain {
         testHistoryFirstLast();
         testClearResetsPreview();
         testDrawerSpacingAndEdgeSwipe();
+        testUiStateMachine();
         System.out.println("ALL OK");
     }
 
@@ -638,6 +639,94 @@ public class TestMain {
         check(r4[3] == 0, "zero height no rect");
         System.out.println("EDGE = " + edge + "dp, EXCLUSION = "
                 + java.util.Arrays.toString(r1));
+    }
+
+    // ---------- v3.0 UI 顺序守卫状态机回归 ----------
+
+    static void testUiStateMachine() {
+        UiState.Phase IDLE = UiState.Phase.IDLE;
+        UiState.Phase PARSING = UiState.Phase.PARSING;
+        UiState.Phase READY = UiState.Phase.READY;
+        UiState.Phase DOWNLOADING = UiState.Phase.DOWNLOADING;
+
+        // 合法主流程
+        check(UiState.canTransition(IDLE, PARSING), "idle -> parsing");
+        check(UiState.canTransition(PARSING, READY), "parsing -> ready");
+        check(UiState.canTransition(READY, DOWNLOADING), "ready -> downloading");
+        check(UiState.canTransition(DOWNLOADING, READY), "downloading -> ready");
+        check(UiState.canTransition(READY, PARSING), "ready -> reparse");
+        // 任意阶段可回 IDLE（清空 / 失败 / 重置），同阶段幂等
+        for (UiState.Phase p : UiState.Phase.values()) {
+            check(UiState.canTransition(p, IDLE), "any -> idle");
+            check(UiState.canTransition(p, p), "same phase idempotent");
+        }
+        // 非法跳跃
+        check(!UiState.canTransition(IDLE, READY), "idle cannot jump to ready");
+        check(!UiState.canTransition(IDLE, DOWNLOADING), "idle cannot jump to downloading");
+        check(!UiState.canTransition(PARSING, DOWNLOADING), "parsing cannot download");
+        check(!UiState.canTransition(DOWNLOADING, PARSING), "downloading cannot parse");
+        check(UiState.canTransition(PARSING, PARSING), "parsing self ok");
+        check(!UiState.canTransition(null, IDLE), "null from rejected");
+        check(!UiState.canTransition(IDLE, null), "null to rejected");
+
+        // 进行态 / 可勾选态 / 步骤条
+        check(UiState.isBusy(PARSING) && UiState.isBusy(DOWNLOADING), "busy phases");
+        check(!UiState.isBusy(IDLE) && !UiState.isBusy(READY), "stable phases");
+        check(UiState.canEditSelection(READY), "only ready editable");
+        for (UiState.Phase p : new UiState.Phase[]{IDLE, PARSING, DOWNLOADING}) {
+            check(!UiState.canEditSelection(p), "phase not editable: " + p);
+        }
+        check(UiState.stepIndex(IDLE) == 0 && UiState.stepIndex(PARSING) == 0,
+                "step 0 for idle/parsing");
+        check(UiState.stepIndex(READY) == 1, "step 1 for ready");
+        check(UiState.stepIndex(DOWNLOADING) == 2, "step 2 for downloading");
+        check(UiState.phaseHint(READY).contains("勾选"), "ready hint");
+        check(UiState.phaseHint(IDLE).contains("解析"), "idle hint");
+
+        // ① 解析守卫：无地址、进行态拦下
+        check("请先粘贴微博链接或 ID".equals(UiState.guard(
+                IDLE, UiState.Action.PARSE, false, false)), "parse needs input");
+        check(UiState.guard(IDLE, UiState.Action.PARSE, true, false) == null,
+                "idle parse allowed");
+        check(UiState.guard(READY, UiState.Action.PARSE, true, true) == null,
+                "ready reparse allowed");
+        check(UiState.guard(PARSING, UiState.Action.PARSE, true, false) != null,
+                "parsing blocks parse");
+        check(UiState.guard(DOWNLOADING, UiState.Action.PARSE, true, true) != null,
+                "downloading blocks parse");
+
+        // ③ 下载守卫：顺序、忙态、勾选
+        check("请先点 ① 解析预览".equals(UiState.guard(
+                IDLE, UiState.Action.DOWNLOAD, true, true)), "download needs parse first");
+        check("还没有勾选任何媒体".equals(UiState.guard(
+                READY, UiState.Action.DOWNLOAD, true, false)), "download needs checked");
+        check(UiState.guard(READY, UiState.Action.DOWNLOAD, true, true) == null,
+                "ready download allowed");
+        check(UiState.guard(PARSING, UiState.Action.DOWNLOAD, true, true) != null,
+                "parsing blocks download");
+        check(UiState.guard(DOWNLOADING, UiState.Action.DOWNLOAD, true, true) != null,
+                "downloading blocks download");
+
+        // ② 勾选守卫：只有 READY
+        for (UiState.Action a : new UiState.Action[]{
+                UiState.Action.FILTER, UiState.Action.PICK_ITEM}) {
+            check(UiState.guard(READY, a, true, true) == null, "ready allows " + a);
+            check(UiState.guard(IDLE, a, true, false) != null, "idle blocks " + a);
+            check(UiState.guard(PARSING, a, true, false) != null, "parsing blocks " + a);
+            check(UiState.guard(DOWNLOADING, a, true, true) != null,
+                    "downloading blocks " + a);
+        }
+
+        // 清空与菜单随时放行（清空是合法中断动作）
+        for (UiState.Phase p : UiState.Phase.values()) {
+            check(UiState.guard(p, UiState.Action.CLEAR, false, false) == null,
+                    "clear always allowed from " + p);
+            check(UiState.guard(p, UiState.Action.MENU, false, false) == null,
+                    "menu always allowed from " + p);
+        }
+        check(UiState.guard(null, UiState.Action.PARSE, true, true) != null,
+                "null phase guarded");
+        System.out.println("UI STATE = IDLE→PARSING→READY→DOWNLOADING, guards OK");
     }
 
     // ---- helpers ----

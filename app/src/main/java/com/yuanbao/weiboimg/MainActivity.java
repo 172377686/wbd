@@ -53,20 +53,17 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 微博单条微博媒体批量下载器 v2.12（图标为系统默认安卓机器人）。
+ * 微博单条微博媒体批量下载器 v3.0：UI 全量推倒重做，仅适配 Android 9–16（API 28–36），
+ * 视觉语言按 Android 17 / Material 3 Expressive。
  *
- * 布局按 Android 17 / Material 3 Expressive 的视觉语言重排：
- * v2.8 增加地址框清空按钮与抽屉「历史记录」（彩色标识、双击回填重新解析）；
- * v2.9 历史记录增加首次/最后解析日期、长按复制地址、单击二次确认跳转微博 App；
- * v2.10 清空地址后预览恢复默认、三个 chip 取消对勾；
- * v2.11 抽屉菜单下移并加大间距、主界面左侧右滑呼出抽屉；
- * v2.12 图标改用系统默认安卓机器人（不再打包自定义图标）。
  * <ul>
- *   <li>edge-to-edge：背景延伸到状态栏与手势栏，内容消费 insets；</li>
- *   <li>大圆角卡片分区 + tonal 分层表面，层次靠系统色调堆叠而非描边阴影；</li>
- *   <li>全圆角 pill 按钮、筛选 chip、填充式大圆角文本框，48dp 触摸目标；</li>
- *   <li>M3 模态抽屉：仅结束边圆角、56dp 全圆角 active indicator、emphasized 动效；</li>
- *   <li>颜色仍全部来自系统当前主题与动态取色，界面文字仍只留使用指引与运行日志说明。</li>
+ *   <li>自上而下按操作顺序分区：三步指引条 → 地址/Cookie → ①解析 / ③下载 → 进度
+ *       → 筛选 chip + 预览网格 → 运行日志；</li>
+ *   <li>{@link UiState} 顺序守卫：IDLE→PARSING→READY→DOWNLOADING，按钮启用态、
+ *       点击拦截与拒绝提示全部由状态机推导；</li>
+ *   <li>M3 Expressive：大圆角卡片 + tonal 分层表面、pill 按钮/chip、56dp 触摸目标；</li>
+ *   <li>M3 模态抽屉：仅结束边圆角、56dp active indicator、emphasized 动效、左滑右出；</li>
+ *   <li>颜色全部来自系统当前主题与动态取色；说明文字只保留使用指引与运行日志。</li>
  * </ul>
  * 全部使用 Android 框架控件，零第三方依赖。
  */
@@ -86,12 +83,16 @@ public class MainActivity extends Activity {
     private LinearLayout previewCard;
     private LinearLayout logCard;
     private TextView tvGuide;
+    private TextView tvPhaseHint;
+    private final TextView[] steps = new TextView[3];
     private TextView tvLogLabel;
     private EditText etInput;
     private EditText etCookie;
     private ImageButton btnClearInput;
     private final TextView[] chips = new TextView[3];
     private final boolean[] chipOn = {true, true, true};
+    /** UI 顺序状态机当前的阶段。 */
+    private volatile UiState.Phase phase = UiState.Phase.IDLE;
     private TextView tvLog;
     private TextView tvProgress;
     private ExpressiveProgress totalProgress;
@@ -107,7 +108,6 @@ public class MainActivity extends Activity {
     private MediaAdapter adapter;
     private ThumbLoader thumbs;
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
-    private volatile boolean busy = false;
     private volatile boolean guarding = false;
     private String currentId = "";
     private String currentAuthor = "";
@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
         appendLog("保存 → DCIM/WeiboOrig/<博主名>/图片 与 .../视频；旧版文件保留不动。\n---");
     }
 
-    // ---------------- Android 17 edge-to-edge ----------------
+    // ---------------- Android 17 风格 edge-to-edge（API 28+） ----------------
 
     private void setupEdgeToEdge() {
         Window w = getWindow();
@@ -168,8 +168,10 @@ public class MainActivity extends Activity {
             w.setNavigationBarContrastEnforced(false);
         }
         if (Build.VERSION.SDK_INT >= 30) {
+            // Android 16（targetSdk 36）强制 edge-to-edge，这里主动按新规范实现
             w.setDecorFitsSystemWindows(false);
         } else {
+            // 仅 Android 9/10 需要旧式 flag
             w.getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -224,17 +226,45 @@ public class MainActivity extends Activity {
         content.setLayoutParams(new ScrollView.LayoutParams(-1, -2));
         outer.addView(content);
 
-        // 卡片 1：使用指引
+        // 卡片 1：使用指引 + 三步顺序指示（顺序守卫的视觉表达）
         guideCard = card(-2);
         tvGuide = new TextView(this);
-        tvGuide.setText("① 解析预览  →  勾选要的  →  ② 下载选中项（图片 / Live Photo / 视频）");
-        tvGuide.setTextSize(14);
+        tvGuide.setText("使用指引 · 按顺序操作，未到步骤的按钮自动置灰");
+        tvGuide.setTextSize(13);
         tvGuide.setTypeface(Typeface.DEFAULT_BOLD);
         tvGuide.setLineSpacing(dp(3), 1f);
         guideCard.addView(tvGuide, new LinearLayout.LayoutParams(-1, -2));
+
+        String[] stepText = {"① 解析预览", "② 勾选媒体", "③ 下载选中项"};
+        LinearLayout stepRow = new LinearLayout(this);
+        stepRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams srLp = new LinearLayout.LayoutParams(-1, -2);
+        srLp.topMargin = dp(12);
+        for (int i = 0; i < 3; i++) {
+            steps[i] = new TextView(this);
+            steps[i].setText(stepText[i]);
+            steps[i].setTextSize(11);
+            steps[i].setTypeface(Typeface.DEFAULT_BOLD);
+            steps[i].setGravity(Gravity.CENTER);
+            steps[i].setMinHeight(dp(40));
+            steps[i].setSingleLine(true);
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(40), 1f);
+            if (i > 0) {
+                sp.leftMargin = dp(6);
+            }
+            stepRow.addView(steps[i], sp);
+        }
+        guideCard.addView(stepRow, srLp);
+
+        tvPhaseHint = new TextView(this);
+        tvPhaseHint.setText(UiState.phaseHint(UiState.Phase.IDLE));
+        tvPhaseHint.setTextSize(11);
+        LinearLayout.LayoutParams phLp = new LinearLayout.LayoutParams(-1, -2);
+        phLp.topMargin = dp(8);
+        guideCard.addView(tvPhaseHint, phLp);
         content.addView(guideCard, cardLp(0, 0, 0, dp(12)));
 
-        // 卡片 2：输入框 + 筛选 chip + 操作按钮
+        // 卡片 2：地址 → Cookie → 两个主按钮（按 ① → ③ 顺序横排）
         inputCard = card(-2);
         etInput = field("粘贴微博链接或 ID，例如 weibo.com/1234567890/RnRkOFe9Z", 14);
         // 右侧留出 52dp 给清空按钮，避免文字被图标压住
@@ -253,25 +283,10 @@ public class MainActivity extends Activity {
         etCookie = field("Cookie（可选，仅访问需要登录的微博时填）", 13);
         inputCard.addView(etCookie, fieldLp(0, 0, 0, dp(14)));
 
-        LinearLayout chipRow = new LinearLayout(this);
-        chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        chips[0] = chip("图片", 0);
-        chips[1] = chip("动态视频", 1);
-        chips[2] = chip("原始视频", 2);
-        for (int i = 0; i < 3; i++) {
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(48), 1f);
-            if (i > 0) {
-                cp.leftMargin = dp(8);
-            }
-            chipRow.addView(chips[i], cp);
-        }
-        inputCard.addView(chipRow, new LinearLayout.LayoutParams(-1, -2));
-
         LinearLayout buttonRow = new LinearLayout(this);
         buttonRow.setOrientation(LinearLayout.HORIZONTAL);
-        buttonRow.setPadding(0, dp(14), 0, 0);
         btnParse = pillButton("① 解析预览");
-        btnDownload = pillButton("② 下载选中");
+        btnDownload = pillButton("③ 下载选中项");
         buttonRow.addView(btnParse, new LinearLayout.LayoutParams(0, dp(56), 1f));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(56), 1f);
         bp.leftMargin = dp(12);
@@ -299,9 +314,23 @@ public class MainActivity extends Activity {
         totalLp.bottomMargin = dp(10);
         content.addView(totalProgress, totalLp);
 
-        // 卡片 3：预览（高度放大，便于一次看更多缩略图）
+        // 卡片 3：筛选 chip 与预览同卡，按钮就在它作用的对象上方
         previewCard = card(-2);
         LinearLayout.LayoutParams previewLp = cardLp(0, 0, 0, dp(12));
+
+        LinearLayout chipRow = new LinearLayout(this);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chips[0] = chip("图片", 0);
+        chips[1] = chip("动态视频", 1);
+        chips[2] = chip("原始视频", 2);
+        for (int i = 0; i < 3; i++) {
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(48), 1f);
+            if (i > 0) {
+                cp.leftMargin = dp(8);
+            }
+            chipRow.addView(chips[i], cp);
+        }
+        previewCard.addView(chipRow, new LinearLayout.LayoutParams(-1, -2));
 
         grid = new GridView(this);
         grid.setNumColumns(3);
@@ -310,7 +339,9 @@ public class MainActivity extends Activity {
         grid.setHorizontalSpacing(dp(10));
         adapter = new MediaAdapter();
         grid.setAdapter(adapter);
-        previewCard.addView(grid, new LinearLayout.LayoutParams(-1, dp(336)));
+        LinearLayout.LayoutParams gridLp = new LinearLayout.LayoutParams(-1, dp(336));
+        gridLp.topMargin = dp(12);
+        previewCard.addView(grid, gridLp);
         content.addView(previewCard, previewLp);
 
         // 卡片 4：运行日志说明（压缩高度，把空间让给预览）
@@ -458,6 +489,7 @@ public class MainActivity extends Activity {
         btnParse.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                // parse() 内部再过一次守卫，防止状态在点击与执行之间被清空/打断
                 parse();
             }
         });
@@ -473,7 +505,7 @@ public class MainActivity extends Activity {
             c.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (guarding) {
+                    if (guarding || !guardAction(UiState.Action.FILTER)) {
                         return;
                     }
                     chipOn[type] = !chipOn[type];
@@ -484,6 +516,7 @@ public class MainActivity extends Activity {
                     }
                     adapter.notifyDataSetChanged();
                     applyChipStyles();
+                    applyState(); // 勾选变化会改变 ③ 下载按钮的可用态
                 }
             });
         }
@@ -522,6 +555,8 @@ public class MainActivity extends Activity {
                     resetPreviewAfterClear();
                 }
                 lastInputEmpty = nowEmpty;
+                // 地址有/无决定 ① 解析按钮能不能点，实时刷新守卫
+                applyState();
             }
 
             @Override
@@ -532,13 +567,14 @@ public class MainActivity extends Activity {
             @Override
             public void onItemClick(android.widget.AdapterView<?> parent, View view,
                                     int position, long id) {
-                if (busy || position >= items.size()) {
+                if (!guardAction(UiState.Action.PICK_ITEM) || position >= items.size()) {
                     return;
                 }
                 MediaItem m = items.get(position);
                 m.checked = !m.checked;
                 adapter.notifyDataSetChanged();
                 syncChips();
+                applyState();
             }
         });
     }
@@ -547,7 +583,8 @@ public class MainActivity extends Activity {
 
     private void showChangelog() {
         StringBuilder sb = new StringBuilder();
-        sb.append(getString(R.string.changelog_v2_12)).append("\n\n")
+        sb.append(getString(R.string.changelog_v3_0)).append("\n\n")
+                .append(getString(R.string.changelog_v2_12)).append("\n\n")
                 .append(getString(R.string.changelog_v2_11)).append("\n\n")
                 .append(getString(R.string.changelog_v2_10)).append("\n\n")
                 .append(getString(R.string.changelog_v29)).append("\n\n")
@@ -976,6 +1013,7 @@ public class MainActivity extends Activity {
         logCard.setBackground(Shapes.card(p.surfaceHigh, cardR));
 
         tvGuide.setTextColor(p.textPrimary);
+        tvPhaseHint.setTextColor(p.textSecondary);
         tvLogLabel.setTextColor(p.textPrimary);
 
         etInput.setBackground(Shapes.card(p.surfaceVariant, fieldR));
@@ -986,8 +1024,6 @@ public class MainActivity extends Activity {
         etCookie.setHintTextColor(p.textSecondary);
         btnClearInput.setImageDrawable(FaIcons.timesCircle(p.textSecondary, dp(22)));
         btnClearInput.setBackground(Shapes.circleRipple(p.ripple, dp(40)));
-
-        applyChipStyles();
 
         btnParse.setBackground(Shapes.ripplePill(p.surfaceHigh, p.ripple, pillH));
         btnParse.setTextColor(p.textPrimary);
@@ -1020,37 +1056,41 @@ public class MainActivity extends Activity {
         Window w = getWindow();
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= 23) {
-            View decor = w.getDecorView();
-            int f = decor.getSystemUiVisibility()
-                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-            if (UiLogic.isNight(getResources().getConfiguration().uiMode)) {
-                f &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            } else {
-                f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            }
-            if (Build.VERSION.SDK_INT >= 26) {
-                if (UiLogic.isNight(getResources().getConfiguration().uiMode)) {
-                    f &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                } else {
-                    f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-                }
-            }
-            decor.setSystemUiVisibility(f);
+        // minSdk 28：LIGHT_STATUS_BAR / LIGHT_NAVIGATION_BAR 均可直接用
+        View decor = w.getDecorView();
+        int f = decor.getSystemUiVisibility()
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (UiLogic.isNight(getResources().getConfiguration().uiMode)) {
+            f &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            f &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        } else {
+            f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         }
+        decor.setSystemUiVisibility(f);
         if (adapter != null) {
             adapter.notifyDataSetChanged();
         }
+        // 最后统一按状态机刷新：按钮启用态、输入框、步骤条、chip 禁用态
+        applyState();
     }
 
     private void applyChipStyles() {
         Palette p = palette;
         float h = dp(48);
+        boolean editable = UiState.canEditSelection(phase);
         for (int i = 0; i < 3; i++) {
             TextView c = chips[i];
-            if (chipOn[i]) {
+            if (!editable) {
+                // 未到 ② 勾选阶段：chip 整体弱化为 disabled 态
+                c.setBackground(Shapes.ripplePillOutline(
+                        p.surfaceVariant, p.outline, p.ripple, h, dp(1)));
+                c.setTextColor(p.textSecondary);
+                c.setTypeface(Typeface.DEFAULT);
+                c.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
+            } else if (chipOn[i]) {
                 // 选中：系统强调色实心填充 + 对比文字 + FA 勾选，强高亮
                 c.setBackground(Shapes.ripplePill(p.accent, p.ripple, h));
                 c.setTextColor(p.onAccent);
@@ -1096,37 +1136,40 @@ public class MainActivity extends Activity {
             thumbs.shutdown();
             thumbs = null;
         }
-        if (!busy) {
-            // 下载/解析进行中时由任务自己收尾进度，避免与实时进度打架
+        if (phase == UiState.Phase.DOWNLOADING) {
+            // 下载中清空：保持 DOWNLOADING 守卫，防止并发起新任务；完成后回到 IDLE
+            appendLog("地址已清空，下载继续，完成后回到初始状态");
+            applyState();
+        } else {
+            setPhase(UiState.Phase.IDLE);
             totalProgress.setIndeterminate(false);
             totalProgress.setFraction(0f);
             tvProgress.setText("待命");
+            appendLog("地址已清空，预览与勾选已恢复默认");
         }
-        appendLog("地址已清空，预览与勾选已恢复默认");
     }
 
     // ---------------- 解析 ----------------
 
     private void parse() {
-        if (busy) {
-            toast("正在忙，请稍候");
-            return;
-        }
         final String raw = etInput.getText().toString().trim();
-        if (raw.length() == 0) {
-            toast("请先粘贴微博链接或 ID");
+        String reject = UiState.guard(phase, UiState.Action.PARSE,
+                raw.length() > 0, anyChecked());
+        if (reject != null) {
+            toast(reject);
+            appendLog("顺序守卫：" + reject);
             return;
         }
         final String id = WeiboClient.extractId(raw);
         if (id.length() == 0) {
             toast("没能识别出微博 ID");
+            appendLog("顺序守卫：没能识别出微博 ID");
             return;
         }
         final String cookie = etCookie.getText().toString().trim();
         final int gen = parseGeneration;
 
-        busy = true;
-        setBusy(true);
+        setPhase(UiState.Phase.PARSING);
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -1186,19 +1229,23 @@ public class MainActivity extends Activity {
                                 appendLog("提示：若这条微博确实有 Live Photo，填 weibo.com 的 Cookie "
                                         + "后再解析一次（访客态常看不到实况视频字段）。");
                             }
+                            // 有结果才能进入 ② 勾选；零结果退回 IDLE
+                            setPhase(found.isEmpty()
+                                    ? UiState.Phase.IDLE : UiState.Phase.READY);
                         }
                     });
                 } catch (final Exception e) {
                     appendLog("✘ " + brief(e));
+                    setPhase(UiState.Phase.IDLE);
                 } finally {
-                    busy = false;
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
                             totalProgress.setIndeterminate(false);
                             totalProgress.setFraction(0f);
                             tvProgress.setText("待命");
-                            setBusy(false);
+                            // 阶段已由成功/失败分支决定，这里只刷新控件
+                            applyState();
                         }
                     });
                 }
@@ -1209,11 +1256,6 @@ public class MainActivity extends Activity {
     // ---------------- 下载 ----------------
 
     private void download() {
-        if (busy) {
-            toast("正在忙，请稍候");
-            return;
-        }
-        ensureStoragePermission();
         final LinkedHashMap<String, MediaItem> uniq = new LinkedHashMap<String, MediaItem>();
         int checkedCount = 0;
         for (MediaItem m : items) {
@@ -1223,10 +1265,14 @@ public class MainActivity extends Activity {
             }
         }
         final List<MediaItem> picked = new ArrayList<MediaItem>(uniq.values());
-        if (picked.isEmpty()) {
-            toast(items.isEmpty() ? "请先点①解析预览" : "还没有勾选任何媒体");
+        String reject = UiState.guard(phase, UiState.Action.DOWNLOAD,
+                etInput.getText().toString().trim().length() > 0, !picked.isEmpty());
+        if (reject != null) {
+            toast(reject);
+            appendLog("顺序守卫：" + reject);
             return;
         }
+        ensureStoragePermission();
         if (checkedCount > picked.size()) {
             appendLog("已合并 " + (checkedCount - picked.size()) + " 个重复项，跳过不重复保存");
         }
@@ -1245,8 +1291,7 @@ public class MainActivity extends Activity {
         progressUnit = allImages ? "张" : "项";
         final String label0 = UiLogic.progressText(0, picked.size(), progressUnit);
 
-        busy = true;
-        setBusy(true);
+        setPhase(UiState.Phase.DOWNLOADING);
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -1285,19 +1330,20 @@ public class MainActivity extends Activity {
                 } catch (InterruptedException ignored) {
                 }
                 appendLog("=== 完成：成功 " + ok.get() + " 项，失败 " + fail.get() + " 项 ===");
-                busy = false;
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        boolean cleared = etInput.getText().toString().trim().length() == 0;
+                        setPhase(cleared ? UiState.Phase.IDLE : UiState.Phase.READY);
                         totalProgress.setFraction(1f);
                         tvProgress.setText(UiLogic.progressText(
                                 picked.size(), picked.size(), progressUnit));
-                        if (etInput.getText().toString().trim().length() == 0) {
+                        if (cleared) {
                             // 下载期间清空过地址：预览已是默认态，进度也收回待命
                             totalProgress.setFraction(0f);
                             tvProgress.setText("待命");
                         }
-                        setBusy(false);
+                        applyState();
                     }
                 });
             }
@@ -1412,10 +1458,9 @@ public class MainActivity extends Activity {
                 thumb.setStroke(dp(3), p.accent);
             }
             h.iv.setBackground(thumb);
-            if (Build.VERSION.SDK_INT >= 21) {
-                h.iv.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-                h.iv.setClipToOutline(true);
-            }
+            // minSdk 28：outline 裁剪恒可用
+            h.iv.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+            h.iv.setClipToOutline(true);
             h.lb.setTextColor(p.textSecondary);
             h.cb.setButtonTintList(
                     android.content.res.ColorStateList.valueOf(p.accent));
@@ -1461,7 +1506,9 @@ public class MainActivity extends Activity {
     }
 
     private void ensureStoragePermission() {
-        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT <= 28
+        // 适配范围里只有 Android 9（API 28）需要 WRITE_EXTERNAL_STORAGE；
+        // 10 及以上一律走 MediaStore，无需权限
+        if (Build.VERSION.SDK_INT == 28
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
@@ -1479,17 +1526,107 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setBusy(final boolean b) {
+    // ---------------- 顺序守卫 / 状态机 ----------------
+
+    /** 切换阶段并刷新全部控件（可从后台线程调用）。 */
+    private void setPhase(final UiState.Phase target) {
+        if (UiState.canTransition(phase, target)) {
+            phase = target;
+        }
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                btnParse.setEnabled(!b);
-                btnDownload.setEnabled(!b);
-                float a = b ? 0.55f : 1f;
-                btnParse.setAlpha(a);
-                btnDownload.setAlpha(a);
+                applyState();
             }
         });
+    }
+
+    /** 动作守卫：拒绝时给 toast + 运行日志，避免「点了没反应」的困惑。 */
+    private boolean guardAction(UiState.Action action) {
+        String reject = UiState.guard(phase, action,
+                etInput.getText().toString().trim().length() > 0, anyChecked());
+        if (reject != null) {
+            toast(reject);
+            appendLog("顺序守卫：" + reject);
+            return false;
+        }
+        return true;
+    }
+
+    private boolean anyChecked() {
+        for (MediaItem m : items) {
+            if (m.checked) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 单一入口：所有按钮、输入框、步骤条、chip 的可用态都由 phase 推导。 */
+    private void applyState() {
+        if (btnParse == null || palette == null) {
+            return;
+        }
+        final Palette p = palette;
+        boolean hasInput = etInput.getText().toString().trim().length() > 0;
+        boolean hasChecked = anyChecked();
+        boolean canParse = UiState.guard(phase, UiState.Action.PARSE,
+                hasInput, hasChecked) == null;
+        boolean canDownload = UiState.guard(phase, UiState.Action.DOWNLOAD,
+                hasInput, hasChecked) == null;
+        boolean editable = UiState.canEditSelection(phase);
+        float pillH = dp(56);
+
+        setButtonState(btnParse, canParse,
+                Shapes.ripplePill(p.surfaceHigh, p.ripple, pillH), p.textPrimary);
+        setButtonState(btnDownload, canDownload,
+                Shapes.ripplePill(p.accent, p.ripple, pillH), p.onAccent);
+
+        boolean inputEnabled = !UiState.isBusy(phase);
+        etInput.setEnabled(inputEnabled);
+        etCookie.setEnabled(inputEnabled);
+        etInput.setAlpha(inputEnabled ? 1f : 0.6f);
+        etCookie.setAlpha(inputEnabled ? 1f : 0.6f);
+        // 清空按钮即使在忙碌态也可用：它是「中断并回到 IDLE」的合法动作
+        btnClearInput.setEnabled(true);
+        btnClearInput.setAlpha(hasInput ? 1f : 0.6f);
+
+        for (int i = 0; i < 3; i++) {
+            chips[i].setEnabled(editable);
+            chips[i].setAlpha(editable ? 1f : 0.5f);
+        }
+        grid.setEnabled(editable);
+        grid.setAlpha(editable ? 1f : 0.78f);
+        applyChipStyles();
+
+        int active = UiState.stepIndex(phase);
+        float stepH = dp(40);
+        for (int i = 0; i < 3; i++) {
+            boolean on = phase != UiState.Phase.IDLE && i == active;
+            steps[i].setBackground(on
+                    ? Shapes.pill(p.accentContainer, stepH)
+                    : Shapes.pill(p.surfaceVariant, stepH));
+            steps[i].setTextColor(on ? p.accent : p.textSecondary);
+            steps[i].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        }
+        tvPhaseHint.setText(UiState.phaseHint(phase));
+    }
+
+    private void setButtonState(Button b, boolean on,
+                                android.graphics.drawable.Drawable enabledBg,
+                                int enabledText) {
+        b.setEnabled(on);
+        if (on) {
+            b.setBackground(enabledBg);
+            b.setTextColor(enabledText);
+            b.setAlpha(1f);
+        } else {
+            // M3 disabled 态：淡容器 + 次级文字 + 整体降透明度
+            b.setBackground(Shapes.ripplePillOutline(palette.surfaceVariant,
+                    palette.outline, palette.ripple, dp(56), dp(1)));
+            b.setTextColor(palette.textSecondary);
+            b.setAlpha(0.45f);
+        }
     }
 
     private void appendLog(final String s) {
@@ -1557,7 +1694,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        busy = false;
         cancelPendingHistoryOpen();
         if (historyDialog != null) {
             historyDialog.dismiss();

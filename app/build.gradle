@@ -4,14 +4,15 @@ plugins {
 
 android {
     namespace 'com.yuanbao.weiboimg'
-    compileSdk 35
+    // 构建需装 SDK 36；不用 IDE 时 build_apk.sh 直接产出已签名 APK
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.yuanbao.weiboimg"
-        minSdk 21
-        targetSdk 30
-        versionCode 14
-        versionName "2.12"
+        minSdk 28
+        targetSdk 36
+        versionCode 15
+        versionName "3.0"
     }
 
     compileOptions {

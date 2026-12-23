@@ -10,6 +10,8 @@
     <string name="jump_positive">跳转</string>
     <string name="jump_negative">取消</string>
 
+    <string name="changelog_v3_0">v3.0 · UI 推倒重做与顺序守卫\n· 仅适配 Android 9–16（API 28–36），视觉语言按 Android 17 / M3 Expressive\n· 布局按操作顺序重排：三步指引条 → 地址/Cookie → ①解析 / ③下载 → 进度 → 筛选+预览 → 日志\n· 新增「① 解析预览 → ② 勾选媒体 → ③ 下载选中项」三步顺序指示，当前步系统色高亮\n· 新增 UiState 状态机：IDLE → PARSING → READY → DOWNLOADING，非法转换直接拒绝\n· 所有按钮、输入框、筛选 chip、缩略图可用态由状态机统一推导，进行态自动置灰\n· 乱序点击会给出明确原因（toast + 运行日志），不再出现「点了没反应」\n· 筛选 chip 移入预览卡片顶部，与作用对象同卡；② 勾选阶段前不可操作\n· 清空地址仍是合法中断动作：解析中丢弃结果，下载中继续跑完再回到初始态\n· 重新解析、下载完成后自动回到可勾选状态，勾选变化实时刷新 ③ 按钮\n· 去掉 API 21–27 的兼容分支，存储权限只在 Android 9 申请\n· 历史记录、抽屉手势、系统色调、目录结构与签名密钥保持不变</string>
+
     <string name="changelog_v2_12">v2.12 · 图标改为安卓默认机器人\n· 应用图标改为 Android 系统默认图标：绿色机器人头像（无自定义图标）\n· 直接引用 framework 的 @android:mipmap/sym_def_app_icon，不再打包自己的图标文件\n· 删除原有红色图片下载图标资源，APK 内不再含任何自定义 ic_launcher\n· 系统默认图标是公开的 framework 资源，兼容 minSdk 21 起的各版本\n· 其余功能、配色、目录与签名密钥不变</string>
 
     <string name="changelog_v2_11">v2.11 · 抽屉位置与右滑呼出\n· 抽屉菜单整体下移，顶部留白由 12dp 增到 96dp\n· 「更新说明」与「历史记录」之间增加 16dp 间距，不再紧挨\n· 主界面左侧 72dp 内向右滑即可呼出抽屉（原为 24dp 窄边缘）\n· 降低边缘起拖阈值，并支持快速右滑轻拂直接打开\n· Android 10+ 声明左边缘中段系统手势排除区，避免被「左滑返回」抢走\n· 抽屉打开后自动恢复系统返回手势；左滑 / 点遮罩 / 返回键关闭不变\n· 菜单仍保持 M3 56dp 全圆角选中指示，仅调整位置与间距</string>

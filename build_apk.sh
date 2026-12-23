@@ -59,8 +59,8 @@ echo "[3/7] 编译资源并链接 APK 骨架（生成 R.java）..."
 "$AAPT2" link \
   --manifest "$SRC/AndroidManifest.xml" \
   -I "$ANDROID_JAR" \
-  --min-sdk-version 21 --target-sdk-version 30 \
-  --version-code 14 --version-name 2.12 \
+  --min-sdk-version 28 --target-sdk-version 36 \
+  --version-code 15 --version-name 3.0 \
   --java "$OUT/gen" \
   -o "$OUT/base.apk" \
   "$OUT/res.zip"
@@ -98,7 +98,7 @@ java -jar "$APKJAR" sign \
   --ks "$KS" --ks-type PKCS12 --ks-key-alias androiddebugkey \
   --ks-pass pass:android --key-pass pass:android \
   --v1-signing-enabled true --v2-signing-enabled true \
-  --min-sdk-version 21 \
+  --min-sdk-version 28 \
   --out "$HERE/WeiboImageDownloader.apk" "$OUT/aligned.apk"
 java -jar "$APKJAR" verify --verbose "$HERE/WeiboImageDownloader.apk"
 
